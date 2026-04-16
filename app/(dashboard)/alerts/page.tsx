@@ -64,6 +64,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Searc
         engineOnTime: a.engineOnTime.toISOString(),
         acknowledged: a.acknowledged,
         notes: a.notes,
+        aiExplanation: a.aiExplanation,
         readings: readings.map((r) => ({ t: r.timestamp.toISOString(), fuel: r.fuelLevel })),
         lat: offReading?.latitude ?? null,
         lon: offReading?.longitude ?? null,

@@ -76,7 +76,8 @@ model FraudAlert {
   acknowledged    Boolean   @default(false)
   acknowledgedBy  String?
   acknowledgedAt  DateTime?
-  notes             String?
+  notes           String?
+  aiExplanation   String?
 
   @@unique([vehicleId, engineOffTime, engineOnTime])
 }

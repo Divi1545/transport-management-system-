@@ -38,6 +38,7 @@ export type AlertRow = {
   engineOnTime: string;
   acknowledged: boolean;
   notes: string | null;
+  aiExplanation: string | null;
   readings: { t: string; fuel: number }[];
   lat: number | null;
   lon: number | null;
@@ -163,6 +164,14 @@ export function AlertTable({ alerts }: { alerts: AlertRow[] }) {
                             </div>
                           </div>
                           <div className="space-y-3 text-sm">
+                            {a.aiExplanation && (
+                              <div className="border-l-2 border-blue-500/40 pl-3">
+                                <p className="mb-1 text-[10px] uppercase tracking-wide text-[#888888]">
+                                  🤖 AI Analysis
+                                </p>
+                                <p className="text-xs italic text-[#CCCCCC]">{a.aiExplanation}</p>
+                              </div>
+                            )}
                             <div>
                               <div className="text-xs uppercase text-[#888888]">Map</div>
                               {a.lat != null && a.lon != null ? (

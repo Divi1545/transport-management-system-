@@ -8,6 +8,7 @@ import {
 } from "@/lib/fraud-detection";
 import { updateBaseline } from "@/lib/baseline";
 import { sendFraudAlert } from "@/lib/telegram";
+import { explainFraudEvent } from "@/lib/ai-agent";
 import { prisma } from "@/lib/prisma";
 
 export const maxDuration = 60;
@@ -108,6 +109,45 @@ export async function GET(req: Request) {
                 },
               });
 
+              // Count recent alerts for this truck (last 7 days)
+              const recentAlertCount = await prisma.fraudAlert.count({
+                where: {
+                  vehicleId: vehicle.id,
+                  alertedAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+                },
+              });
+
+              // Park duration in minutes
+              const parkDurationMinutes = Math.round(
+                (curr.timestamp.getTime() - prev.timestamp.getTime()) / 60000
+              );
+
+              // Call AI explanation agent — fail silently so the alert always fires
+              let aiExplanation: string | undefined;
+              try {
+                aiExplanation = await explainFraudEvent({
+                  plateNumber: vehicle.plateNumber,
+                  driverName: vehicle.driverName,
+                  fuelAtEngineOff: prev.fuelLevel,
+                  fuelAtEngineOn: curr.fuelLevel,
+                  fuelMissing: drop,
+                  expectedDrop: baseline?.meanDrop ?? baselineInput.meanDrop,
+                  deviation,
+                  severity,
+                  engineOffTime: prev.timestamp,
+                  engineOnTime: curr.timestamp,
+                  parkDurationMinutes,
+                  truckBaseline: {
+                    meanDrop: baselineInput.meanDrop,
+                    stdDev: baselineInput.stdDev,
+                    sampleCount: baselineInput.sampleCount,
+                  },
+                  recentAlertCount,
+                });
+              } catch (aiErr) {
+                console.error("AI explanation failed, proceeding without it:", aiErr);
+              }
+
               await sendFraudAlert(
                 {
                   plateNumber: vehicle.plateNumber,
@@ -119,6 +159,7 @@ export async function GET(req: Request) {
                   engineOnTime: curr.timestamp,
                   severity,
                   deviation,
+                  aiExplanation,
                 },
                 {
                   botToken: appSettings?.telegramBotToken,
@@ -128,8 +169,12 @@ export async function GET(req: Request) {
 
               await prisma.fraudAlert.update({
                 where: { id: fraudAlert.id },
-                data: { telegramSent: true },
+                data: {
+                  telegramSent: true,
+                  ...(aiExplanation ? { aiExplanation } : {}),
+                },
               });
+
               totalAlerts++;
             } catch (e) {
               if (

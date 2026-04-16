@@ -93,6 +93,7 @@ export default async function DashboardPage() {
                   severity: a.severity,
                   alertedAt: a.alertedAt,
                   acknowledged: a.acknowledged,
+                  aiExplanation: a.aiExplanation,
                 }))}
               />
             </CardContent>

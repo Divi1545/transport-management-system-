@@ -14,6 +14,7 @@ export type AlertFeedItem = {
   severity: string;
   alertedAt: Date;
   acknowledged: boolean;
+  aiExplanation?: string | null;
 };
 
 function severityVariant(s: string): "high" | "medium" | "low" | "default" {
@@ -33,38 +34,48 @@ export function AlertFeed({ alerts }: { alerts: AlertFeedItem[] }) {
         <div
           key={a.id}
           className={cn(
-            "flex flex-col gap-2 rounded-lg border border-[#2A2A2A] bg-[#111111] p-4 sm:flex-row sm:items-center sm:justify-between",
+            "flex flex-col gap-2 rounded-lg border border-[#2A2A2A] bg-[#111111] p-4",
             !a.acknowledged && a.severity === "HIGH" && "animate-alert-pulse border-[#FF4444]/40"
           )}
         >
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm text-[#F5F5F5]">{a.plateNumber}</span>
-              <Badge variant={severityVariant(a.severity)}>{a.severity}</Badge>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-sm text-[#F5F5F5]">{a.plateNumber}</span>
+                <Badge variant={severityVariant(a.severity)}>{a.severity}</Badge>
+              </div>
+              <div className="mt-1 text-xs text-[#888888]">
+                {a.driverName ?? "Unknown driver"} ·{" "}
+                <span className="font-mono text-[#F5F5F5]">{a.fuelMissing.toFixed(1)}L</span>{" "}
+                missing
+              </div>
+              <div className="mt-1 font-mono text-[11px] text-[#666666]">
+                {formatDateTime(new Date(a.alertedAt))}
+              </div>
+              {a.aiExplanation && (
+                <div className="mt-3 border-l-2 border-blue-500/40 pl-3">
+                  <p className="mb-1 text-[10px] uppercase tracking-wide text-[#888888]">
+                    🤖 AI Analysis
+                  </p>
+                  <p className="text-xs italic text-[#CCCCCC]">{a.aiExplanation}</p>
+                </div>
+              )}
             </div>
-            <div className="mt-1 text-xs text-[#888888]">
-              {a.driverName ?? "Unknown driver"} ·{" "}
-              <span className="font-mono text-[#F5F5F5]">{a.fuelMissing.toFixed(1)}L</span>{" "}
-              missing
+            <div className="flex items-start gap-2">
+              {a.acknowledged ? (
+                <span className="text-xs text-[#22C55E]">Acknowledged</span>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={async () => {
+                    await acknowledgeAlert(a.id);
+                  }}
+                >
+                  Acknowledge
+                </Button>
+              )}
             </div>
-            <div className="mt-1 font-mono text-[11px] text-[#666666]">
-              {formatDateTime(new Date(a.alertedAt))}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {a.acknowledged ? (
-              <span className="text-xs text-[#22C55E]">Acknowledged</span>
-            ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={async () => {
-                  await acknowledgeAlert(a.id);
-                }}
-              >
-                Acknowledge
-              </Button>
-            )}
           </div>
         </div>
       ))}
