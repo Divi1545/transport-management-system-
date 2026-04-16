@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String
+  name               String?
+  mustChangePassword Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+/// Single-row app configuration (optional overrides for integrations).
+model AppSettings {
+  id               String   @id
+  wialonToken      String?
+  telegramBotToken String?
+  telegramChatId   String?
+  updatedAt        DateTime @updatedAt
+}
+
+model Vehicle {
+  id                  String              @id @default(cuid())
+  wialonUnitId        String              @unique
+  plateNumber         String
+  model               String
+  driverName          String?
+  isActive            Boolean             @default(true)
+  /// Optional σ thresholds for anomaly bands (HIGH/MEDIUM/LOW). Null = use global defaults.
+  sigmaHighOverride   Float?
+  sigmaMediumOverride Float?
+  sigmaLowOverride    Float?
+  createdAt           DateTime            @default(now())
+  fuelReadings        FuelReading[]
+  fraudAlerts         FraudAlert[]
+  vehicleBaselines    VehicleBaseline[]
+}
+
+model FuelReading {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  timestamp DateTime
+  fuelLevel Float
+  engineOn  Boolean
+  latitude  Float?
+  longitude Float?
+  speed     Float?
+  createdAt DateTime @default(now())
+
+  @@index([vehicleId, timestamp])
+}
+
+model FraudAlert {
+  id              String    @id @default(cuid())
+  vehicleId       String
+  vehicle         Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  alertedAt       DateTime  @default(now())
+  engineOffTime   DateTime
+  engineOnTime    DateTime
+  fuelAtEngineOff Float
+  fuelAtEngineOn  Float
+  fuelMissing     Float
+  expectedDrop    Float
+  deviation       Float
+  severity        String
+  telegramSent    Boolean   @default(false)
+  acknowledged    Boolean   @default(false)
+  acknowledgedBy  String?
+  acknowledgedAt  DateTime?
+  notes             String?
+
+  @@unique([vehicleId, engineOffTime, engineOnTime])
+}
+
+model VehicleBaseline {
+  id          String   @id @default(cuid())
+  vehicleId String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  meanDrop    Float
+  stdDev      Float
+  sampleCount Int
+  updatedAt   DateTime @updatedAt
+
+  @@unique([vehicleId])
+}
+
+model SyncLog {
+  id           String   @id @default(cuid())
+  syncedAt     DateTime @default(now())
+  status       String
+  vehicleCount Int
+  readingCount Int
+  alertCount   Int
+  errorMessage String?
+}
